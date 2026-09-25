@@ -1,0 +1,36 @@
+Vagrant.configure("2") do |config|
+  # Reuse the cached official CentOS Stream 10 VirtualBox image.
+  config.vm.box = "centos-stream-10"
+  config.vm.box_url = "https://cloud.centos.org/centos/10-stream/x86_64/images/CentOS-Stream-Vagrant-VirtualBox-10-latest.x86_64.vagrant-virtualbox.box"
+  config.vm.box_check_update = false
+  config.ssh.insert_key = true
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  # The box imports as OtherLinux_64 and stalls early on this host.
+  config.vm.provider "virtualbox" do |vb|
+    vb.check_guest_additions = false
+    vb.customize ["modifyvm", :id, "--ostype", "RedHat_64",
+                  "--paravirt-provider", "kvm"]
+  end
+
+  config.vm.define "ael-mouzS" do |server|
+    server.vm.hostname = "ael-mouzS"
+    server.vm.network "private_network", ip: "192.168.56.110", auto_config: false
+    server.vm.provider "virtualbox" do |vb|
+      vb.name = "p2-ael-mouzS"
+      vb.cpus = 2
+      vb.memory = 3072
+    end
+
+    server.vm.provision "prepare", type: "shell", path: "scripts/prepare.sh",
+      reboot: true
+    server.vm.provision "file", source: "confs/k3s.yaml",
+      destination: "/tmp/iot-k3s.yaml"
+    server.vm.provision "k3s", type: "shell", path: "scripts/k3s.sh"
+    %w[pages app1 app2 app3 ingress].each do |name|
+      server.vm.provision "file", source: "confs/#{name}.yaml",
+        destination: "/tmp/iot-#{name}.yaml"
+    end
+    server.vm.provision "apps", type: "shell", path: "scripts/apps.sh"
+  end
+end
