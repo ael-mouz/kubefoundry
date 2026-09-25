@@ -1,0 +1,28 @@
+flowchart LR
+  subgraph trustedHost ["Trusted Windows workstation"]
+    operator["Operator and repository"]
+    client["HTTP client"]
+  end
+  subgraph localLab ["VirtualBox host-only network"]
+    subgraph partOne ["Part 1"]
+      server["K3s server"]
+      agent["K3s agent"]
+    end
+    subgraph partTwo ["Part 2"]
+      edge["ServiceLB and Traefik"]
+      apps["Ingress and Nginx apps"]
+    end
+  end
+  downloads["Package and K3s sources"]
+  operator -->|"SSH provisioning"| server
+  operator -->|"SSH provisioning"| agent
+  operator -->|"SSH provisioning"| edge
+  agent -->|"Token and API"| server
+  server -->|"VXLAN and kubelet"| agent
+  client -->|"Unauthenticated HTTP"| edge
+  edge -->|"Host routing"| apps
+  server -.->|"Downloads"| downloads
+  edge -.->|"Downloads"| downloads
+  style trustedHost fill:#EAF4FF,stroke:#3DADFF
+  style localLab fill:#F2EBFF,stroke:#874FFF
+  style downloads fill:#FFE0C2,stroke:#FF9E42

@@ -1,0 +1,22 @@
+flowchart LR
+  subgraph partOne ["Part 1 cluster files"]
+    p1Vagrant["p1 Vagrantfile"]
+    p1Prepare["p1 prepare.sh"]
+    p1Yaml["server and agent YAML"]
+    p1K3s["p1 k3s.sh"]
+    p1Nodes["Two Ready nodes"]
+    p1Vagrant --> p1Prepare --> p1Yaml --> p1K3s --> p1Nodes
+  end
+  subgraph partTwo ["Part 2 application files"]
+    p2Vagrant["p2 Vagrantfile"]
+    p2Prepare["p2 prepare.sh"]
+    p2Yaml["k3s.yaml"]
+    p2K3s["p2 k3s.sh"]
+    p2Manifests["pages and app YAML"]
+    p2Ingress["ingress.yaml"]
+    p2Apps["p2 apps.sh"]
+    p2Routes["Three HTTP routes"]
+    p2Vagrant --> p2Prepare --> p2Yaml --> p2K3s --> p2Manifests --> p2Ingress --> p2Apps --> p2Routes
+  end
+  style partOne fill:#EAF4FF,stroke:#3DADFF
+  style partTwo fill:#F2EBFF,stroke:#874FFF

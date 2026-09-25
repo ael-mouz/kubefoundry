@@ -1,0 +1,32 @@
+flowchart LR
+  subgraph host ["Operator workstation"]
+    operator["Operator"]
+    vagrant["Vagrant and VirtualBox"]
+    operator --> vagrant
+  end
+  subgraph serverVm ["Part 1 server VM"]
+    serverNat["eth0 NAT"]
+    serverLan["eth1 192.168.56.110"]
+    serverK3s["K3s server"]
+    serverFlannel["Flannel overlay"]
+    serverNat --> serverK3s
+    serverLan --> serverK3s
+    serverK3s --> serverFlannel
+  end
+  subgraph agentVm ["Part 1 agent VM"]
+    agentNat["eth0 NAT"]
+    agentLan["eth1 192.168.56.111"]
+    agentK3s["K3s agent"]
+    agentFlannel["Flannel overlay"]
+    agentNat --> agentK3s
+    agentLan --> agentK3s
+    agentK3s --> agentFlannel
+  end
+  vagrant -->|"SSH provisioning"| serverNat
+  vagrant -->|"SSH provisioning"| agentNat
+  agentK3s -->|"API TCP 6443"| serverK3s
+  serverFlannel <-->|"VXLAN UDP 8472"| agentFlannel
+  serverK3s <-->|"Kubelet TCP 10250"| agentK3s
+  style host fill:#EAF4FF,stroke:#3DADFF
+  style serverVm fill:#F2EBFF,stroke:#874FFF
+  style agentVm fill:#F2EBFF,stroke:#874FFF

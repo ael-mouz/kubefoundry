@@ -1,0 +1,17 @@
+sequenceDiagram
+  title Part 2 HTTP request with app2.com
+  participant Client
+  participant ServiceLB
+  participant Traefik
+  participant Ingress
+  participant App2Service
+  participant NginxPod
+  Client->>ServiceLB: GET with Host app2.com
+  ServiceLB->>Traefik: Forward port 80
+  Traefik->>Ingress: Match Host and path
+  Ingress-->>Traefik: Select app2 Service
+  Traefik->>App2Service: Forward HTTP request
+  App2Service->>NginxPod: Choose ready replica
+  NginxPod-->>App2Service: App2 and pod name
+  App2Service-->>Traefik: HTTP 200
+  Traefik-->>Client: HTTP 200 response
