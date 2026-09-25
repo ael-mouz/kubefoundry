@@ -1,0 +1,15 @@
+token-file: /etc/rancher/k3s/token
+node-name: ael-mouzs
+node-ip: 192.168.56.110
+flannel-iface: eth1
+selinux: true
+advertise-address: 192.168.56.110
+tls-san:
+  - 192.168.56.110
+write-kubeconfig-mode: "0640"
+write-kubeconfig-group: vagrant
+disable:
+  - traefik
+  - servicelb
+  - metrics-server
+  - local-storage

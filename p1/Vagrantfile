@@ -1,0 +1,36 @@
+Vagrant.configure("2") do |config|
+  server_ip = "192.168.56.110"
+  token = "iot-part1-k3s-token" # Local lab token shared by the two nodes.
+
+  config.vm.box = "centos-stream-10"
+  config.vm.box_url = "https://cloud.centos.org/centos/10-stream/x86_64/images/CentOS-Stream-Vagrant-VirtualBox-10-latest.x86_64.vagrant-virtualbox.box"
+  config.vm.box_check_update = false
+  config.ssh.insert_key = true
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.provider "virtualbox" do |vb|
+    vb.check_guest_additions = false
+    vb.customize ["modifyvm", :id, "--ostype", "RedHat_64","--paravirt-provider", "kvm"]
+  end
+
+  # The server must be ready before the agent tries to join it.
+  [
+    { name: "ael-mouzS", ip: server_ip, role: "server", cpus: 2, memory: 2048 },
+    { name: "ael-mouzSW", ip: "192.168.56.111", role: "agent", cpus: 1, memory: 1024 }
+  ].each do |node|
+    config.vm.define node[:name] do |machine|
+      machine.vm.hostname = node[:name]
+      machine.vm.network "private_network", ip: node[:ip], auto_config: false
+      machine.vm.provider "virtualbox" do |vb|
+        vb.name = node[:name]
+        vb.cpus = node[:cpus]
+        vb.memory = node[:memory]
+      end
+      machine.vm.provision "prepare", type: "shell", path: "scripts/prepare.sh",
+        args: [node[:ip]], reboot: true
+      machine.vm.provision "file", source: "confs/#{node[:role]}.yaml",
+        destination: "/tmp/iot-k3s.yaml"
+      machine.vm.provision "k3s", type: "shell", path: "scripts/k3s.sh",
+        args: [node[:role], server_ip, node[:ip], token]
+    end
+  end
+end

@@ -1,0 +1,6 @@
+token-file: /etc/rancher/k3s/token
+node-name: ael-mouzsw
+node-ip: 192.168.56.111
+flannel-iface: eth1
+selinux: true
+server: https://192.168.56.110:6443
