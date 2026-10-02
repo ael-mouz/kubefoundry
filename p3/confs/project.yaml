@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: iot-p3
+  namespace: argocd
+spec:
+  description: Part 3 playground deployment in dev only
+  sourceRepos:
+    - https://github.com/*
+  destinations:
+    - namespace: dev
+      server: https://kubernetes.default.svc
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
