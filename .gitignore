@@ -1,2 +1,3 @@
 .vagrant/
 p3/.runtime/
+.playwright-mcp/
