@@ -6,7 +6,7 @@ metadata:
 spec:
   project: iot-p3
   source:
-    repoURL: https://github.com/ael-mouz/ael-mouz-iot-config.git
+    repoURL: https://github.com/ael-mouz/ael-mouz-iot-gitops.git
     targetRevision: main
     path: p3/confs/app
   destination:

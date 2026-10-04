@@ -7,7 +7,7 @@ source "$root/confs/versions.conf"
 export PATH="/usr/local/bin:$PATH"
 export KUBECONFIG=/root/.kube/iot-p3.yaml
 infra_only=false
-repo_url=https://github.com/ael-mouz/ael-mouz-iot-config.git
+repo_url=https://github.com/ael-mouz/ael-mouz-iot-gitops.git
 if [[ ${1:-} == --infrastructure-only ]]; then
     infra_only=true
 elif [[ -n ${1:-} ]]; then
@@ -34,10 +34,11 @@ kubectl apply --server-side --force-conflicts -n argocd \
 kubectl -n argocd patch service argocd-server --type merge --patch-file "$root/confs/argocd-service.yaml"
 kubectl -n argocd wait --for=condition=Available deployment --all --timeout=600s
 kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=600s
-kubectl apply -f "$root/confs/project.yaml"
+sed "s#https://github.com/ael-mouz/ael-mouz-iot-gitops.git#$repo_url#" \
+    "$root/confs/project.yaml" | kubectl apply -f -
 if ! $infra_only; then
     GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$repo_url" refs/heads/main >/dev/null
-    sed "s#https://github.com/ael-mouz/ael-mouz-iot-config.git#$repo_url#" \
+    sed "s#https://github.com/ael-mouz/ael-mouz-iot-gitops.git#$repo_url#" \
         "$root/confs/application.yaml" | kubectl apply -f -
     bash "$root/scripts/verify.sh"
 fi

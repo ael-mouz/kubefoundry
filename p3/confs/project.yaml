@@ -6,7 +6,7 @@ metadata:
 spec:
   description: Part 3 playground deployment in dev only
   sourceRepos:
-    - https://github.com/*
+    - https://github.com/ael-mouz/ael-mouz-iot-gitops.git
   destinations:
     - namespace: dev
       server: https://kubernetes.default.svc
