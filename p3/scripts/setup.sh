@@ -4,6 +4,7 @@ trap 'echo "Part 3 setup failed at line $LINENO" >&2' ERR
 [[ $EUID == 0 ]] || { echo 'Run with sudo.' >&2; exit 1; }
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$root/confs/versions.conf"
+source "$root/scripts/kube.sh"
 export PATH="/usr/local/bin:$PATH"
 export KUBECONFIG=/root/.kube/iot-p3.yaml
 infra_only=false
@@ -33,18 +34,18 @@ until kubectl get --raw=/readyz --request-timeout=5s >/dev/null 2>&1; do
     sleep 3
 done
 kubectl wait --for=condition=Ready node --all --timeout=180s
-kubectl apply -f "$root/confs/namespaces.yaml"
-kubectl apply --server-side --force-conflicts -n argocd \
+apply_manifest -f "$root/confs/namespaces.yaml"
+apply_manifest -n argocd \
     -f "https://raw.githubusercontent.com/argoproj/argo-cd/$ARGOCD_VERSION/manifests/install.yaml"
 kubectl -n argocd patch service argocd-server --type merge --patch-file "$root/confs/argocd-service.yaml"
 kubectl -n argocd wait --for=condition=Available deployment --all --timeout=600s
 kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=600s
 sed "s#https://github.com/ael-mouz/ael-mouz-iot-gitops.git#$repo_url#" \
-    "$root/confs/project.yaml" | kubectl apply -f -
+    "$root/confs/project.yaml" | apply_manifest -f -
 if ! $infra_only; then
     GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$repo_url" refs/heads/main >/dev/null
     sed "s#https://github.com/ael-mouz/ael-mouz-iot-gitops.git#$repo_url#" \
-        "$root/confs/application.yaml" | kubectl apply -f -
+        "$root/confs/application.yaml" | apply_manifest -f -
     bash "$root/scripts/verify.sh"
 fi
 echo 'Argo CD: https://localhost:8080 (user: admin)'
