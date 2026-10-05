@@ -27,6 +27,11 @@ fi
 install -d -m 0700 /root/.kube
 k3d kubeconfig get iot-p3 > "$KUBECONFIG"
 chmod 0600 "$KUBECONFIG"
+deadline=$((SECONDS + 180))
+until kubectl get --raw=/readyz --request-timeout=5s >/dev/null 2>&1; do
+    (( SECONDS < deadline )) || { echo 'Kubernetes API did not become ready.' >&2; exit 1; }
+    sleep 3
+done
 kubectl wait --for=condition=Ready node --all --timeout=180s
 kubectl apply -f "$root/confs/namespaces.yaml"
 kubectl apply --server-side --force-conflicts -n argocd \
