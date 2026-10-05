@@ -17,7 +17,7 @@ dnf_options=(--setopt=timeout=30 --setopt=minrate=1000
     --setopt=baseos.metalink= --setopt=appstream.metalink=
     --setopt=baseos.baseurl=https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/
     --setopt=appstream.baseurl=https://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/)
-dnf "${dnf_options[@]}" install -y dnf-plugins-core curl git-core jq container-selinux
+dnf "${dnf_options[@]}" install -y dnf-plugins-core curl git-core jq openssl container-selinux
 if ! rpm -q docker-ce >/dev/null 2>&1; then
     dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
     dnf "${dnf_options[@]}" --setopt=install_weak_deps=False install -y docker-ce docker-ce-cli containerd.io
