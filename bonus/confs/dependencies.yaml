@@ -1,0 +1,151 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgresql
+  namespace: gitlab
+spec:
+  selector: {app: iot-postgresql}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgresql
+  namespace: gitlab
+spec:
+  serviceName: postgresql
+  replicas: 1
+  selector:
+    matchLabels: {app: iot-postgresql}
+  template:
+    metadata:
+      labels: {app: iot-postgresql}
+    spec:
+      containers:
+        - name: postgresql
+          image: postgres:17.6-alpine
+          env:
+            - {name: POSTGRES_USER, value: gitlab}
+            - {name: POSTGRES_DB, value: gitlabhq_production}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: gitlab-lab-dependencies, key: postgres-password}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec:
+              command: [sh, -c, 'pg_isready -U gitlab -d gitlabhq_production']
+            initialDelaySeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests: {storage: 5Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: gitlab
+spec:
+  selector: {app: iot-redis}
+  ports: [{port: 6379, targetPort: 6379}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: gitlab
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels: {app: iot-redis}
+  template:
+    metadata:
+      labels: {app: iot-redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:8.2-alpine
+          command: [sh, -c]
+          args: ['exec redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"']
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: gitlab-lab-dependencies, key: redis-password}
+          ports: [{containerPort: 6379}]
+          readinessProbe:
+            exec:
+              command: [sh, -c, 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+            initialDelaySeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests: {storage: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: object-storage
+  namespace: gitlab
+spec:
+  selector: {app: iot-object-storage}
+  ports: [{port: 8333, targetPort: 8333}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: object-storage
+  namespace: gitlab
+spec:
+  serviceName: object-storage
+  replicas: 1
+  selector:
+    matchLabels: {app: iot-object-storage}
+  template:
+    metadata:
+      labels: {app: iot-object-storage}
+    spec:
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:4.53
+          args: [mini, '-dir=/data', '-s3.port=8333']
+          env:
+            - {name: AWS_ACCESS_KEY_ID, value: gitlab}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: {name: gitlab-lab-dependencies, key: object-password}
+            - name: S3_BUCKET
+              value: git-lfs,gitlab-artifacts,gitlab-uploads,gitlab-packages,gitlab-backups,gitlab-tmp,gitlab-ci-secure-files
+          ports: [{containerPort: 8333}]
+          readinessProbe:
+            tcpSocket: {port: 8333}
+            initialDelaySeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests: {storage: 5Gi}
