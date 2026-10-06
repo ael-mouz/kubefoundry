@@ -1,0 +1,146 @@
+# Small, single-node coursework lab. Not a production reference architecture.
+global:
+  edition: ce
+  hosts:
+    domain: localhost
+    https: false
+    gitlab:
+      name: gitlab.localhost
+      https: false
+  gatewayApi:
+    enabled: false
+    installEnvoy: false
+    configureEnvoy: false
+    configureCertmanager: false
+  ingress:
+    enabled: false
+    configureCertmanager: false
+    tls:
+      enabled: false
+  psql:
+    host: postgresql.gitlab.svc.cluster.local
+    username: gitlab
+    database: gitlabhq_production
+    password:
+      secret: gitlab-lab-dependencies
+      key: postgres-password
+  redis:
+    host: redis.gitlab.svc.cluster.local
+    auth:
+      secret: gitlab-lab-dependencies
+      key: redis-password
+  minio:
+    enabled: false
+  appConfig:
+    object_store:
+      enabled: true
+      connection:
+        secret: gitlab-object-storage
+        key: connection
+    lfs:
+      bucket: git-lfs
+    artifacts:
+      bucket: gitlab-artifacts
+    uploads:
+      bucket: gitlab-uploads
+    packages:
+      bucket: gitlab-packages
+    backups:
+      bucket: gitlab-backups
+      tmpBucket: gitlab-tmp
+  kas:
+    enabled: false
+  registry:
+    enabled: false
+installCertmanager: false
+certmanager:
+  install: false
+prometheus:
+  install: false
+gitlab-runner:
+  install: false
+nginx-ingress:
+  enabled: false
+traefik:
+  install: false
+haproxy:
+  install: false
+registry:
+  enabled: false
+gitlab:
+  kas:
+    enabled: false
+  gitlab-exporter:
+    enabled: false
+  webservice:
+    minReplicas: 1
+    maxReplicas: 1
+    workerProcesses: 1
+    deployment:
+      strategy:
+        type: Recreate
+        rollingUpdate: null
+      readinessProbe:
+        initialDelaySeconds: 60
+      livenessProbe:
+        initialDelaySeconds: 90
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1500Mi
+      limits:
+        memory: 2500Mi
+    workhorse:
+      readinessProbe:
+        initialDelaySeconds: 60
+      livenessProbe:
+        initialDelaySeconds: 90
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+  sidekiq:
+    minReplicas: 1
+    maxReplicas: 1
+    concurrency: 2
+    readinessProbe:
+      initialDelaySeconds: 60
+    livenessProbe:
+      initialDelaySeconds: 90
+    resources:
+      requests:
+        cpu: 100m
+        memory: 768Mi
+      limits:
+        memory: 1536Mi
+  gitaly:
+    persistence:
+      storageClass: local-path
+      size: 10Gi
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+  gitlab-shell:
+    minReplicas: 1
+    maxReplicas: 1
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+  toolbox:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 2Gi
+    backups:
+      objectStorage:
+        config:
+          secret: gitlab-object-storage
+          key: s3cfg
+    persistence:
+      enabled: false
