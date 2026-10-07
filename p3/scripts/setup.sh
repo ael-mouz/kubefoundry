@@ -43,10 +43,10 @@ kubectl -n argocd rollout status statefulset/argocd-application-controller --tim
 sed "s#https://github.com/ael-mouz/ael-mouz-iot-gitops.git#$repo_url#" \
     "$root/confs/project.yaml" | apply_manifest -f -
 if ! $infra_only; then
-    GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$repo_url" refs/heads/main >/dev/null
+    revision=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$repo_url" refs/heads/main | awk '{print $1}')
     sed "s#https://github.com/ael-mouz/ael-mouz-iot-gitops.git#$repo_url#" \
         "$root/confs/application.yaml" | apply_manifest -f -
-    bash "$root/scripts/verify.sh"
+    bash "$root/scripts/verify.sh" current "$revision"
 fi
 echo 'Argo CD: https://localhost:8080 (user: admin)'
 echo 'Retrieve password locally: sudo KUBECONFIG=/root/.kube/iot-p3.yaml /usr/local/bin/kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo'
