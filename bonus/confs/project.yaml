@@ -1,0 +1,15 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: iot-bonus
+  namespace: argocd
+spec:
+  description: Playground desired state from the local GitLab repository
+  sourceRepos:
+    - http://gitlab-webservice-default.gitlab.svc.cluster.local:8181/root/ael-mouz-iot-config.git
+  destinations:
+    - namespace: dev
+      server: https://kubernetes.default.svc
+  namespaceResourceWhitelist:
+    - {group: apps, kind: Deployment}
+    - {group: '', kind: Service}
