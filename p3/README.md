@@ -19,19 +19,21 @@ is a local test convenience, not a required submission artifact.
 | `confs/application.yaml` | Git source, tracked branch/path, automatic sync, pruning and self-healing |
 | `confs/app/` | The two manifests Argo CD watches: Deployment and Service |
 | `scripts/setup.sh` | Create/reuse K3d; install Argo CD; register the Git-backed Application |
+| `scripts/kube.sh` | Shared server-side apply helper; cap each bootstrap client at 1 GiB |
 | `scripts/verify.sh` | Require Argo `Synced`/`Healthy` and the expected HTTP version |
 
 ## Start in the Linux VM
 
 The configured GitOps repository is
-`https://github.com/ael-mouz/ael-mouz-iot-config.git`. It must be public and
+`https://github.com/ael-mouz/ael-mouz-iot-gitops.git`. It is public and
 contain `p3/confs/app/deployment.yaml` and `service.yaml` on branch `main`.
 Its repository **name** contains the team login, as the correction sheet asks.
 The existing `Inception-of-Things` repository name does not meet that condition.
 
-**Publication is pending approval.** The default URL is prepared, but the
-repository has not been created. Until it is published, use
-`--infrastructure-only`; normal setup requires a reachable `main` branch.
+The dedicated public repository contains only the application manifests and
+a short README. The existing private `ael-mouz-iot-config` repository was not
+made public. Normal setup now uses the published source; `--infrastructure-only`
+is available when preparing the cluster without registering an Application.
 
 From the project root:
 
@@ -124,6 +126,13 @@ verification script allows nine minutes. Refreshing the app in Argo CD can
 request an earlier comparison. Kubernetes then rolls out the changed image.
 To reset for a later defense, commit and push the reverse change to `v1`.
 
+Alternatively, `bash p3/scripts/change-version.sh /path/to/GitOps-copy v2`
+checks for a clean `main` branch, changes the image, commits, and pushes. For
+stronger verification, pass the full pushed SHA as the second argument to
+`sudo bash p3/scripts/verify.sh v2 SHA`. This checks that exact revision as
+well as Synced/Healthy and the HTTP version. Git credentials must already be
+available in the shell performing the push.
+
 Do not run `kubectl set image` for the demonstration: that bypasses Git, and
 Argo's self-healing restores the committed desired state.
 
@@ -131,7 +140,7 @@ Argo's self-healing restores the committed desired state.
 
 ```mermaid
 flowchart LR
-  Git["Public GitHub repo: ael-mouz-iot-config"] -->|"fetch desired YAML"| Argo["Argo CD in argocd"]
+  Git["Public GitHub repo: ael-mouz-iot-gitops"] -->|"fetch desired YAML"| Argo["Argo CD in argocd"]
   Argo -->|"reconcile resources"| API["K3d Kubernetes API"]
   API --> Deployment["Deployment in dev"]
   Deployment --> Pod["Playground pod: v1 or v2"]
@@ -163,11 +172,28 @@ Validated on the local CentOS VM on 2026-10-02:
   Earlier test runs recorded transient readiness warnings; they are retained
   in Kubernetes events rather than hidden or erased.
 
-The test was reset to `v1` through another Git commit. The running Application uses the temporary local Git server
-and the `default` Argo project. The submitted configuration uses public GitHub
-and the restricted `iot-p3` project. Once the public repository is available,
-normal `setup.sh` replaces that test source. The GitHub-backed demonstration
-is still pending; the local test does not fulfill that requirement.
+On 2026-11-09 the public GitHub-backed demonstration also passed:
+
+| Desired state | Git revision | Result |
+| --- | --- | --- |
+| v1 | `07ae251051521db9394171862371f9d7f9ee0e12` | Synced, Healthy, JSON v1 |
+| v2 commit and push | `a6b8e0b34e141683a7c88e1781b7b24cb764fdb2` | Synced, Healthy, JSON v2 |
+| v1 restore commit and push | `7ac7ee394e212235daacb845497b2e2d1335a453` | Synced, Healthy, JSON v1 |
+
+The repository is anonymous-readable, the project allows its exact URL, and
+the Application uses `iot-p3`. The temporary local Git source is no longer
+used. The local VM was expanded to 10 GiB RAM / 50 GiB disk for the
+[GitLab bonus](../bonus/README.md). The bonus switches the same Application
+to GitLab; rerunning normal Part 3 setup switches it back to GitHub.
+
+Git commit dates were reconstructed at the user's request. They are not the
+dates these live validation runs occurred.
+
+On 2026-11-24 repeat setup and the public GitHub v1 revision were rechecked
+alongside the GitLab 19.6.1 bonus. Setup now waits for the selected repository's
+main-branch SHA, so switching sources cannot succeed using the previous
+source's cached Healthy status. The completed GitLab v1/v2/v1 results and
+current demonstration mode are recorded in [the bonus verification](../bonus/README.md#verified-demonstration--2026-11-24).
 
 ```bash
 sudo docker ps

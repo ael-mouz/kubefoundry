@@ -2,6 +2,8 @@
 
 [Part 3: K3d and Argo CD](p3/README.md)
 
+[Bonus: local GitLab and GitOps](bonus/README.md)
+
 [Architecture diagrams and explanation guide](docs/architecture.md)
 
 [Detailed architecture atlas](docs/architecture-atlas.md) ·
