@@ -90,10 +90,15 @@ responses. Windows SSH forwarding also passed. SELinux remains enforcing.
 Earlier startup and rollout tests recorded transient readiness warnings; a
 ten-second readiness delay was added. Those events have not been erased.
 
-Pending: creation of the public GitHub repository and repeating the commit,
-push, and reconciliation demonstration against it. The current local test
-Application uses a temporary local Git source and the default project.
-Submitted bootstrap configuration targets GitHub and project `iot-p3`.
+Validated on 2026-11-09: the public repository
+`https://github.com/ael-mouz/ael-mouz-iot-gitops` deployed v1, then the pushed
+v2 commit, then a pushed v1 restore. Argo CD reached Synced/Healthy and the
+HTTP responses matched; revision-aware verification checked the pushed SHAs.
+Normal bootstrap now targets this public GitHub URL and project `iot-p3`.
+The bonus switches the same Application to a local GitLab repository. See
+`bonus/README.md` for that environment and its access and demonstration scripts.
+On 2026-11-24 both source modes were rechecked, including GitLab 19.6.1
+deployment of pushed v2 and v1 restore commits at their exact revisions.
 
 Present in this order: show the VM and Docker containers; show the Ready
 Kubernetes node and namespaces; open Argo CD and its tracked source; show

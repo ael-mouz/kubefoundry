@@ -28,8 +28,12 @@ The five Part 3 diagrams were added successfully. The Figma Starter MCP call
 limit prevented adding the separate explanation panel and checking its final
 layout; the browser is not signed in for editing. The notes are preserved here
 for that panel. Diagrams describe the intended public GitHub setup. Its
-publication and GitHub-backed verification remain pending.
+source is now published at `ael-mouz/ael-mouz-iot-gitops`; its v1-to-v2 and
+v1-restore GitHub-backed demonstrations passed on 2026-11-09. The architecture
+source has the updated name; the older Figma board labels may still show the
+original planned repository name.
 
 Source of truth: `p1/Vagrantfile`, `p1/scripts/`, `p1/confs/`,
-`p2/Vagrantfile`, `p2/scripts/`, and `p2/confs/`. The security assumptions are
+`p2/Vagrantfile`, `p2/scripts/`, `p2/confs/`, `p3/scripts/`, `p3/confs/`,
+and `bonus/`. The security assumptions are
 recorded in the [threat model](../../Inception-of-Things-threat-model.md).
