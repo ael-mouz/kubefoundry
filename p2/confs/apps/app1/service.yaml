@@ -1,0 +1,15 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app1
+  namespace: default
+  labels:
+    app: app1
+    project: iot-p2
+spec:
+  selector:
+    app: app1
+  ports:
+  - port: 80
+    targetPort: 8080

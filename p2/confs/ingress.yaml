@@ -2,7 +2,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: apps
-  namespace: kube-system
+  namespace: default
   labels:
     project: iot-p2
 spec:

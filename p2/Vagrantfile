@@ -27,10 +27,18 @@ Vagrant.configure("2") do |config|
     server.vm.provision "file", source: "confs/k3s.yaml",
       destination: "/tmp/iot-k3s.yaml"
     server.vm.provision "k3s", type: "shell", path: "scripts/k3s.sh"
-    %w[pages app1 app2 app3 ingress].each do |name|
-      server.vm.provision "file", source: "confs/#{name}.yaml",
-        destination: "/tmp/iot-#{name}.yaml"
+    %w[app1 app2 app3].each do |app|
+      %w[deployment service].each do |resource|
+        server.vm.provision "file", source: "confs/apps/#{app}/#{resource}.yaml",
+          destination: "/tmp/iot-#{app}-#{resource}.yaml"
+      end
     end
+    server.vm.provision "file", source: "confs/ingress.yaml",
+      destination: "/tmp/iot-ingress.yaml"
+    server.vm.provision "file", source: "confs/site/index.html",
+      destination: "/tmp/iot-index.html"
+    server.vm.provision "file", source: "confs/site/css/main.css",
+      destination: "/tmp/iot-main.css"
     server.vm.provision "apps", type: "shell", path: "scripts/apps.sh"
   end
 end

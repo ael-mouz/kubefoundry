@@ -1,0 +1,65 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app3
+  namespace: default
+  labels:
+    app: app3
+    project: iot-p2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app3
+  template:
+    metadata:
+      labels:
+        app: app3
+        project: iot-p2
+    spec:
+      containers:
+      - name: web
+        image: paulbouwer/hello-kubernetes:1.11
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: "/"
+            port: 8080
+          periodSeconds: 3
+          initialDelaySeconds: 5
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        volumeMounts:
+        - name: page
+          mountPath: "/usr/src/app/views/layouts/main.handlebars"
+          subPath: index.html
+          readOnly: true
+        - name: page
+          mountPath: "/usr/src/app/static/css/main.css"
+          subPath: main.css
+          readOnly: true
+        env:
+        - name: MESSAGE
+          value: Hello from app3.
+        - name: KUBERNETES_POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: KUBERNETES_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+      volumes:
+      - name: page
+        configMap:
+          name: app-pages
