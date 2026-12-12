@@ -7,20 +7,7 @@ source "$root/confs/versions.conf"
 source "$root/scripts/kube.sh"
 export PATH="/usr/local/bin:$PATH"
 export KUBECONFIG=/root/.kube/iot-p3.yaml
-infra_only=false
-repo_url=https://github.com/ael-mouz/ael-mouz-iot-gitops.git
-if [[ ${1:-} == --infrastructure-only ]]; then
-    infra_only=true
-elif [[ -n ${1:-} ]]; then
-    repo_url=$1
-fi
-[[ $# -le 1 ]] || { echo 'Usage: setup.sh [public-GitHub-repo-URL | --infrastructure-only]' >&2; exit 1; }
-[[ "$repo_url" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || {
-    echo 'Use an HTTPS github.com repository URL.' >&2; exit 1;
-}
-[[ ${repo_url##*/} == *ael-mouz* ]] || {
-    echo 'The repository name must contain the team login ael-mouz.' >&2; exit 1;
-}
+[[ $# == 0 ]] || { echo 'Usage: sudo bash p3/scripts/setup.sh' >&2; exit 1; }
 docker info >/dev/null
 if ! k3d cluster list -o json | jq -e '.[] | select(.name == "iot-p3")' >/dev/null; then
     k3d cluster create --config "$root/confs/cluster.yaml" --wait --timeout 180s
@@ -34,20 +21,17 @@ until kubectl get --raw=/readyz --request-timeout=5s >/dev/null 2>&1; do
     sleep 3
 done
 kubectl wait --for=condition=Ready node --all --timeout=180s
-apply_manifest -f "$root/confs/namespaces.yaml"
+apply_manifest -f "$root/confs/argocd-namespace.yaml" -f "$root/confs/dev-namespace.yaml"
 apply_manifest -n argocd \
     -f "https://raw.githubusercontent.com/argoproj/argo-cd/$ARGOCD_VERSION/manifests/install.yaml"
 kubectl -n argocd patch service argocd-server --type merge --patch-file "$root/confs/argocd-service.yaml"
 kubectl -n argocd wait --for=condition=Available deployment --all --timeout=600s
 kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=600s
-sed "s#https://github.com/ael-mouz/ael-mouz-iot-gitops.git#$repo_url#" \
-    "$root/confs/project.yaml" | apply_manifest -f -
-if ! $infra_only; then
-    revision=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$repo_url" refs/heads/main | awk '{print $1}')
-    sed "s#https://github.com/ael-mouz/ael-mouz-iot-gitops.git#$repo_url#" \
-        "$root/confs/application.yaml" | apply_manifest -f -
-    bash "$root/scripts/verify.sh" current "$revision"
-fi
+apply_manifest -f "$root/confs/project.yaml"
+repo_url=$(kubectl -n argocd get appproject iot-p3 -o jsonpath='{.spec.sourceRepos[0]}')
+revision=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$repo_url" refs/heads/main | awk '{print $1}')
+apply_manifest -f "$root/confs/application.yaml"
+bash "$root/scripts/verify.sh" current "$revision"
 echo 'Argo CD: https://localhost:8080 (user: admin)'
 echo 'Retrieve password locally: sudo KUBECONFIG=/root/.kube/iot-p3.yaml /usr/local/bin/kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo'
 echo 'App: http://localhost:8888'

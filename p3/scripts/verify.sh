@@ -5,7 +5,7 @@ trap 'echo "Part 3 verification failed at line $LINENO" >&2' ERR
 export PATH="/usr/local/bin:$PATH"
 export KUBECONFIG=/root/.kube/iot-p3.yaml
 expected=${1:-current}
-application=${APPLICATION_NAME:-playground}
+application=playground
 expected_revision=${2:-}
 [[ $# -le 2 ]] || { echo 'Usage: verify.sh [v1|v2|current] [commit-SHA]' >&2; exit 1; }
 [[ -z $expected_revision || $expected_revision =~ ^[0-9a-f]{40}$ ]] || {
@@ -33,7 +33,7 @@ for ((attempt=0; attempt<180; attempt++)); do
         kubectl -n dev get deployment playground -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
         kubectl -n argocd get application "$application"
         jq -r '.status.sync.revision' <<< "$status"
-        curl -fsS http://127.0.0.1:8888/
+        curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:8888/
         echo
         echo "Verified: Argo CD Synced/Healthy and HTTP response $version."
         exit 0
