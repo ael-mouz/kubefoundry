@@ -18,7 +18,7 @@ until kubectl get --raw=/readyz --request-timeout=5s >/dev/null 2>&1; do
 done
 kubectl wait --for=condition=Ready node --all --timeout=180s
 kubectl get nodes
-kubectl create namespace gitlab --dry-run=client -o yaml | apply_manifest -f -
+apply_manifest -f "$root/confs/namespace.yaml"
 apply_manifest -f "https://raw.githubusercontent.com/rancher/local-path-provisioner/$LOCAL_PATH_VERSION/deploy/local-path-storage.yaml"
 kubectl -n local-path-storage rollout status deployment/local-path-provisioner --timeout=180s
 umask 077
@@ -57,15 +57,15 @@ kubectl -n gitlab create secret generic gitlab-object-storage \
     --from-file="$temporary/connection" --from-file="$temporary/s3cfg" \
     --dry-run=client -o yaml | apply_manifest -f -
 unset object_password
-apply_manifest -f "$root/confs/dependencies.yaml"
+apply_manifest -f "$root/confs/postgresql" -f "$root/confs/redis" -f "$root/confs/object-storage"
 for dependency in postgresql redis object-storage; do
     kubectl -n gitlab rollout status "statefulset/$dependency" --timeout=600s
 done
 systemd-run --scope --quiet --property=MemoryMax=2G \
     /usr/bin/env GOMEMLIMIT=768MiB /usr/local/bin/helm \
     upgrade --install gitlab gitlab/gitlab --namespace gitlab \
-    --version "$GITLAB_CHART_VERSION" --values "$root/confs/gitlab-values.yaml" \
+    --version "$GITLAB_CHART_VERSION" \
+    --values "$root/confs/gitlab-values.yaml" --values "$root/confs/gitlab-workloads.yaml" \
     --post-renderer /usr/bin/bash --post-renderer-args "$root/scripts/render.sh" \
-    --wait --wait-for-jobs --timeout 30m
-bash "$root/scripts/access.sh"
-echo 'GitLab is ready. Run sudo bash bonus/scripts/publish.sh next.'
+    --wait --wait-for-jobs --timeout 60m
+echo 'GitLab is ready. Follow bonus/README.md to open the UI and create the GitOps repository.'

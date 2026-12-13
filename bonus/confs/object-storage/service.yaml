@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: object-storage
+  namespace: gitlab
+spec:
+  selector: {app: iot-object-storage}
+  ports: [{port: 8333, targetPort: 8333}]

@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgresql
+  namespace: gitlab
+spec:
+  serviceName: postgresql
+  replicas: 1
+  selector:
+    matchLabels: {app: iot-postgresql}
+  template:
+    metadata:
+      labels: {app: iot-postgresql}
+    spec:
+      containers:
+        - name: postgresql
+          image: postgres:17.6-alpine
+          env:
+            - {name: POSTGRES_USER, value: gitlab}
+            - {name: POSTGRES_DB, value: gitlabhq_production}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: gitlab-lab-dependencies, key: postgres-password}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec:
+              command: [sh, -c, 'pg_isready -U gitlab -d gitlabhq_production']
+            initialDelaySeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests: {storage: 5Gi}

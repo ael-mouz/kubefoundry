@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: object-storage
+  namespace: gitlab
+spec:
+  serviceName: object-storage
+  replicas: 1
+  selector:
+    matchLabels: {app: iot-object-storage}
+  template:
+    metadata:
+      labels: {app: iot-object-storage}
+    spec:
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:4.53
+          args: [mini, '-dir=/data', '-s3.port=8333']
+          env:
+            - {name: AWS_ACCESS_KEY_ID, value: gitlab}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: {name: gitlab-lab-dependencies, key: object-password}
+            - name: S3_BUCKET
+              value: git-lfs,gitlab-artifacts,gitlab-uploads,gitlab-packages,gitlab-backups,gitlab-tmp,gitlab-ci-secure-files
+          ports: [{containerPort: 8333}]
+          readinessProbe:
+            tcpSocket: {port: 8333}
+            initialDelaySeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests: {storage: 5Gi}

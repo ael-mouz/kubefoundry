@@ -5,16 +5,16 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$root/confs/versions.conf"
 export PATH="/usr/local/bin:$PATH"
 bash "$root/../p3/scripts/install.sh"
-install -d /etc/systemd/journald.conf.d
-install -d -m 2755 -g systemd-journal /var/log/journal
-install -m 0644 "$root/confs/journald.conf" /etc/systemd/journald.conf.d/iot-lab.conf
-systemctl restart systemd-journald
-journalctl --flush
 (( $(awk '/MemTotal/ {print $2}' /proc/meminfo) >= 9500000 )) || {
     echo 'Give this CentOS VM at least 10 GiB RAM before installing the bonus.' >&2; exit 1;
 }
-(( $(df --output=avail -k / | tail -1) >= 20971520 )) || {
-    echo 'At least 20 GiB free disk space is required for GitLab and its images.' >&2; exit 1;
+minimum_free_gib=20
+if [[ -r /root/.kube/iot-p3.yaml ]] && command -v helm >/dev/null &&
+   KUBECONFIG=/root/.kube/iot-p3.yaml helm -n gitlab status gitlab >/dev/null 2>&1; then
+    minimum_free_gib=10
+fi
+(( $(df --output=avail -k / | tail -1) >= minimum_free_gib * 1048576 )) || {
+    echo "At least $minimum_free_gib GiB free disk space is required before installing/updating GitLab." >&2; exit 1;
 }
 if ! command -v helm >/dev/null || [[ $(helm version --short) != "$HELM_VERSION"* ]]; then
     download=$(mktemp -d)
