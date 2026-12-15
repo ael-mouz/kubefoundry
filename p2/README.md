@@ -1,0 +1,49 @@
+# Part 2: three apps and Ingress
+
+Run this part separately from Part 1: both use 192.168.56.110.
+Install Vagrant and VirtualBox in the evaluation environment, then run from p2/.
+
+```sh
+vagrant up
+vagrant ssh ael-mouzS
+hostname
+ifconfig eth1
+kubectl get nodes -o wide
+kubectl get all
+kubectl get ingress
+```
+
+This VM is `ael-mouzS`, with `eth1=192.168.56.110`, 2 CPUs, and 3072 MB RAM.
+The three apps are in the default namespace. App 2 has three replicas;
+apps 1 and 3 have one each.
+
+```sh
+curl -H 'Host: app1.com' http://192.168.56.110/
+curl -H 'Host: app2.com' http://192.168.56.110/
+curl -H 'Host: unknown.example' http://192.168.56.110/
+curl http://192.168.56.110/
+```
+
+The first two requests select apps 1 and 2. An unmatched host or direct IP
+selects app 3. The response includes the app name and pod hostname.
+
+`confs/k3s.yaml` configures the server. Each folder in `confs/apps/` has a
+separate Deployment and Service.
+`confs/ingress.yaml` connects hostnames to those Services.
+
+The pages follow the subject's dark Hello Kubernetes example. The maintained
+[Hello Kubernetes image](https://github.com/paulbouwer/hello-kubernetes) supplies
+the logo, local font, and template renderer. `confs/site/index.html` contains
+the layout, and `css/main.css` contains the styling. Each Deployment supplies its
+own message and real pod/node metadata. `scripts/apps.sh` creates the shared
+page ConfigMap and checks replicas and all three routes.
+
+Open `http://192.168.56.110/` to view the rendered page. Live Server only shows
+the raw template: its placeholders, logo, and font are supplied by the container.
+
+To reapply configuration, run `vagrant provision` from `p2/`. After editing
+HTML/CSS, reload the mounted files by running inside the VM:
+
+```sh
+kubectl rollout restart deployment/app1 deployment/app2 deployment/app3
+```

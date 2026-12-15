@@ -1,127 +1,93 @@
 # Inception-of-Things
 
-CentOS Stream 10, Vagrant, K3s, K3d, Argo CD, and the local GitLab bonus.
-Run the evaluation inside the required 42 virtual machine. Internet access is
-needed for packages, images, and GitHub. The CentOS guests require x86-64-v3.
+### From virtual machines to GitOps
 
-| Part | Required result | Configuration |
-| --- | --- | --- |
-| 1 | Two Vagrant VMs, one K3s server and one agent | `p1/` |
-| 2 | One Vagrant VM, three apps and host-based Ingress | `p2/` |
-| 3 | K3d and automatic delivery from public GitHub | [p3/README.md](p3/README.md) |
-| Bonus | Local GitLab and the same delivery workflow | [bonus/README.md](bonus/README.md) |
+A hands-on Kubernetes lab built on CentOS: provision a two-node K3s cluster,
+route requests to three applications, then deliver an application from Git
+with Argo CD. The bonus brings the Git repository into the lab with local GitLab.
 
-Part 1 and Part 2 share `192.168.56.110`; run them separately.
-CentOS compatibility settings keep SELinux and the firewall enabled, configure
-`eth1`, and install matching kernel modules. Do not remove these preparation
-steps: the evaluation checks `ifconfig eth1`.
+Built for the 42/1337 Inception-of-Things subject, with separate configuration
+and provisioning scripts and a demonstration path for each part.
 
-## Part 1
+[Demo guide](docs/demo.md) · [Presentation outline](docs/presentation.md)
 
-Install Vagrant and VirtualBox in the evaluation environment. The Vagrantfile
-uses the official CentOS image URL and provisions everything automatically.
+![Part 2: the rendered Hello Kubernetes page showing app3 and its pod and node](docs/assets/part2-preview.png)
 
-```sh
-cd p1
-vagrant up
-vagrant ssh ael-mouzS
-```
+## What the project demonstrates
 
-Inside the server:
-
-```sh
-hostname
-ifconfig eth1
-kubectl get nodes -o wide
-exit
-```
-
-Then inspect the worker:
-
-```sh
-vagrant ssh ael-mouzSW
-hostname
-ifconfig eth1
-sudo systemctl is-active k3s-agent
-exit
-```
-
-| Hostname | eth1 | Role | Resources |
+| Stage | Environment | Result | Runbook |
 | --- | --- | --- | --- |
-| `ael-mouzS` | `192.168.56.110` | K3s server | 2 CPUs, 2048 MB |
-| `ael-mouzSW` | `192.168.56.111` | K3s agent | 1 CPU, 1024 MB |
+| Part 1 | Two Vagrant/CentOS VMs | K3s server and agent, both Ready | [Start Part 1](p1/README.md) |
+| Part 2 | One Vagrant/CentOS VM | Host-based Ingress, three apps, three replicas for app2 | [Start Part 2](p2/README.md) |
+| Part 3 | CentOS VM, Docker and K3d | Argo CD delivers `wil42/playground` from public GitHub | [Start Part 3](p3/README.md) |
+| Bonus | The Part 3 VM | Local GitLab in `gitlab`, driving the same Application | [Start the bonus](bonus/README.md) |
 
-Both Kubernetes nodes must be Ready in the same cluster. Kubernetes node names
-are lowercase; the machine hostnames retain the required `S` and `SW` suffixes.
-The shared token is for this temporary lab only.
+Parts 1 and 2 are separate labs and share `192.168.56.110`; run one at a time.
+Part 3 uses a separate Linux VM without Vagrant.
 
-`Vagrantfile` defines the machines. `scripts/prepare.sh` prepares CentOS and the
-network before reboot. `scripts/k3s.sh` installs the server or agent using its
-matching file in `confs/`.
+## The delivery flow
 
-Stop Part 1 before Part 2:
-
-```sh
-vagrant halt
-cd ../p2
+```mermaid
+flowchart LR
+    developer["Developer changes the image tag"] --> repository["Commit and push to Git"]
+    repository --> argo["Argo CD in argocd"]
+    argo --> deployment["Deployment in dev"]
+    deployment --> service["Service on localhost:8888"]
+    gitlab["Bonus: local GitLab replaces GitHub"] -.-> repository
 ```
 
-## Part 2
+Argo CD compares the committed manifests with the cluster and reconciles the
+application automatically. The demonstration changes the image from `v1` to
+`v2`, then checks the Git revision, application health and HTTP response.
+Existing Docker Hub images supply the application; this project demonstrates
+continuous delivery without adding an image-build pipeline.
 
-```sh
-vagrant up
-vagrant ssh ael-mouzS
-hostname
-ifconfig eth1
-kubectl get nodes -o wide
-kubectl get all
-kubectl get ingress
+The public GitOps source is
+[ael-mouz-iot-gitops](https://github.com/ael-mouz/ael-mouz-iot-gitops).
+This repository contains the infrastructure and setup instructions. Commit
+application version changes to the GitOps repository tracked by Argo.
+
+## Before running
+
+Use the required 42 VM for evaluation. Internet access is needed for packages,
+container images and GitHub. CentOS Stream 10 guests require an x86-64-v3 CPU.
+
+| Lab | CPU and memory | Disk |
+| --- | --- | --- |
+| Part 1 | Server: 2 CPUs / 2 GiB; agent: 1 CPU / 1 GiB | Vagrant-managed |
+| Part 2 | 2 CPUs / 3 GiB | Vagrant-managed |
+| Part 3 | 4 CPUs / 6 GiB | 30 GiB |
+| Part 3 + bonus | 4 CPUs / 10 GiB | 50 GiB; 20 GiB free before installation |
+
+The CentOS preparation keeps SELinux and the firewall enabled, configures
+`eth1`, and installs matching kernel modules. These steps support the required
+network checks and belong to the implementation.
+
+## Find your way around
+
+```text
+p1/     Vagrant machines, K3s configuration and provisioning scripts
+p2/     Vagrant server, individual app manifests, Ingress and page template
+p3/     Prerequisite installation, K3d, Argo CD and playground manifests
+bonus/  GitLab Helm values, local dependency manifests and source switch
+docs/   Demo guide, presentation outline and a real application screenshot
 ```
 
-This VM is `ael-mouzS`, with `eth1=192.168.56.110`, 2 CPUs, and 3072 MB RAM.
-The three apps are in the default namespace. App 2 has three replicas;
-apps 1 and 3 have one each.
+Each part keeps declarative settings in `confs/` and executable steps in
+`scripts/`. The runbooks explain the commands and expected observations.
 
-```sh
-curl -H 'Host: app1.com' http://192.168.56.110/
-curl -H 'Host: app2.com' http://192.168.56.110/
-curl -H 'Host: unknown.example' http://192.168.56.110/
-curl http://192.168.56.110/
-```
+## Verification and scope
 
-The first two requests select apps 1 and 2. An unmatched host or direct IP
-selects app 3. The response includes the app name and pod hostname.
+The cleanup review checked Part 2's three routes, 1/3/1 replicas and rendered
+page assets. Part 3 and the bonus were checked against their existing `v1`
+commits, including Argo's exact revision, Synced/Healthy state and HTTP response.
+The local GitLab login and API reported version 19.6.4.
 
-`confs/k3s.yaml` configures the server. Each folder in `confs/apps/` has a
-separate Deployment and Service.
-`confs/ingress.yaml` connects hostnames to those Services.
+The [demo guide](docs/demo.md) covers the live commit-and-push version change;
+that push was not repeated during the cleanup review. Final evaluation remains
+a separate demonstration in the required environment.
 
-The pages follow the subject's dark Hello Kubernetes example. The maintained
-[Hello Kubernetes image](https://github.com/paulbouwer/hello-kubernetes) supplies
-the logo, local font, and template renderer. `confs/site/index.html` contains
-the layout, and `css/main.css` contains the styling. Each Deployment supplies its
-own message and real pod/node metadata. `scripts/apps.sh` creates the shared
-page ConfigMap and checks replicas and all three routes.
-
-Open `http://192.168.56.110/` to view the rendered page. Live Server only shows
-the raw template: its placeholders, logo, and font are supplied by the container.
-
-To reapply configuration, run `vagrant provision` from `p2/`. After editing
-HTML/CSS, reload the mounted files by running inside the VM:
-
-```sh
-kubectl rollout restart deployment/app1 deployment/app2 deployment/app3
-```
-
-## Explain during the defense
-
-- **Vagrant** creates VMs, configures networking, and runs provisioners.
-- **K3s** is a Kubernetes distribution. The server manages cluster state;
-  the agent runs workloads assigned by the server.
-- **K3d** runs K3s nodes as Docker containers inside the Linux VM.
-- A **namespace** groups resources. A **pod** runs one or more containers.
-- A **Deployment** maintains replicas. A **Service** routes to matching pods.
-  An **Ingress** routes HTTP requests by hostname/path to Services.
-- **CI** builds and tests changes. **Argo CD** performs continuous delivery:
-  it reads Git and reconciles Kubernetes to the committed configuration.
-  This project deploys existing Docker Hub images; it does not need a build pipeline.
+This is a temporary, host-accessed learning lab. Argo and application ports
+bind to loopback; remote browser access uses SSH forwarding. GitLab uses local
+HTTP through that tunnel. Keep credentials private and preserve its PVCs between
+demonstrations. Upstream chart advisories remain visible in setup output.
