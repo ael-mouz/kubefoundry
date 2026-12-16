@@ -1,6 +1,6 @@
-# Part 1: K3s server and agent
+# Cluster provisioning
 
-Install Vagrant and VirtualBox in the evaluation environment. The Vagrantfile
+Install Vagrant and VirtualBox on the Linux host. The Vagrantfile
 uses the official CentOS image URL and provisions everything automatically.
 
 ```sh

@@ -1,8 +1,8 @@
-# Bonus: local GitLab
+# Self-hosted GitLab
 
 Use the same CentOS/K3d VM as Part 3, with 4 CPUs, 10 GiB RAM, 50 GiB disk,
-and at least 20 GiB free before installation. Finish the mandatory GitHub
-version-change demonstration first.
+and at least 20 GiB free before installation. Complete the GitHub
+delivery workflow first.
 Repeat installation requires 10 GiB free when the existing release is present.
 
 ## Install
@@ -106,4 +106,4 @@ Helm 3 is pinned for the executable post-renderer interface. Chart advisories
 about HTTP, Helm 4, and PostgreSQL 17 remain visible; PostgreSQL 17 is supplied.
 Use `kubectl -n gitlab get pods,pvc` with the root kubeconfig to inspect readiness.
 A completed migration Job is expected. Do not delete PVCs or the K3d cluster
-when rerunning the demonstration.
+between deployments.

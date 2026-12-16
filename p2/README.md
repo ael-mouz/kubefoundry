@@ -1,7 +1,7 @@
-# Part 2: three apps and Ingress
+# Application routing
 
-Run this part separately from Part 1: both use 192.168.56.110.
-Install Vagrant and VirtualBox in the evaluation environment, then run from p2/.
+Run this profile separately from the two-node cluster: both use 192.168.56.110.
+Install Vagrant and VirtualBox on the Linux host, then run from p2/.
 
 ```sh
 vagrant up
@@ -31,7 +31,7 @@ selects app 3. The response includes the app name and pod hostname.
 separate Deployment and Service.
 `confs/ingress.yaml` connects hostnames to those Services.
 
-The pages follow the subject's dark Hello Kubernetes example. The maintained
+The pages use a shared dark Hello Kubernetes layout. The maintained
 [Hello Kubernetes image](https://github.com/paulbouwer/hello-kubernetes) supplies
 the logo, local font, and template renderer. `confs/site/index.html` contains
 the layout, and `css/main.css` contains the styling. Each Deployment supplies its

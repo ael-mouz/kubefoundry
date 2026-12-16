@@ -1,4 +1,4 @@
-# Part 3: K3d and Argo CD
+# GitOps delivery
 
 Use a CentOS Stream 10 x86-64 VM, without Vagrant. Allow 4 CPUs, 6 GiB RAM,
 and 30 GiB disk. For the bonus, use 10 GiB RAM and 50 GiB disk instead.
@@ -51,7 +51,7 @@ When using a browser on your host, keep an SSH tunnel to the VM open:
 ssh -L 8080:127.0.0.1:8080 -L 8888:127.0.0.1:8888 USER@VM_ADDRESS
 ```
 
-## Demonstrate v1 to v2
+## Release v2
 
 Clone the public configuration repository inside the VM. Configure Git's
 identity in this working copy; use your GitHub credentials when pushing.
@@ -68,10 +68,10 @@ git -C ../iot-gitops push origin main
 sudo bash p3/scripts/verify.sh v2 "$(git -C ../iot-gitops rev-parse HEAD)"
 ```
 
-Show the image tag in GitHub, the tracked source and Synced/Healthy state in
+Check the image tag in GitHub, the tracked source and Synced/Healthy state in
 Argo, and the response `{"status":"ok", "message":"v2"}` on port 8888.
-Argo may take a few minutes to detect a push. Git is the source of the change;
-do not replace this demonstration with `kubectl set image`.
+Argo may take a few minutes to detect a push. Commit image changes in Git so
+Argo can reconcile the declared version.
 
 Restore v1 by changing the tag back, committing, pushing, and running
 `verify.sh v1` with that commit SHA.
