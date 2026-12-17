@@ -1,0 +1,6 @@
+<zone>
+  <!-- Only the host-only network needs access to the apps and SSH. -->
+  <source address="192.168.56.0/24"/>
+  <service name="http"/>
+  <service name="ssh"/>
+</zone>

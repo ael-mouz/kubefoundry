@@ -1,0 +1,43 @@
+# app1 workload
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app1
+spec:
+  selector:
+    matchLabels: {app: app1}
+  template:
+    metadata:
+      labels: {app: app1}
+    spec:
+      containers:
+        - name: web
+          image: paulbouwer/hello-kubernetes:1.11
+
+          # The image renders this message on the page.
+          env:
+            - name: MESSAGE
+              value: Hello from app1.
+
+          # Send traffic only when the web server responds.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+
+          # Run without root privileges.
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+
+---
+# Internal service for Traefik
+apiVersion: v1
+kind: Service
+metadata:
+  name: app1
+spec:
+  selector: {app: app1}
+  ports:
+    - port: 80
+      targetPort: 8080

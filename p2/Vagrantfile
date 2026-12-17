@@ -1,44 +1,57 @@
-Vagrant.configure("2") do |config|
-  # Reuse the cached official CentOS Stream 10 VirtualBox image.
-  config.vm.box = "centos-stream-10"
-  config.vm.box_url = "https://cloud.centos.org/centos/10-stream/x86_64/images/CentOS-Stream-Vagrant-VirtualBox-10-latest.x86_64.vagrant-virtualbox.box"
-  config.vm.box_check_update = false
-  config.ssh.insert_key = true
-  config.vm.synced_folder ".", "/vagrant", disabled: true
+require "yaml"
 
-  # The box imports as OtherLinux_64 and stalls early on this host.
+Vagrant.configure("2") do |config|
+  # Native Rocky Linux image for ARM64 or x86-64
+  arm = RbConfig::CONFIG["host_cpu"].match?(/arm64|aarch64/)
+  arch = arm ? "aarch64" : "x86_64"
+  config.vm.box = "rocky-10-#{arch}"
+  config.vm.box_url = "https://dl.rockylinux.org/pub/rocky/10/images/#{arch}/" \
+                      "Rocky-10-Vagrant-Vbox.latest.#{arch}.vagrant.virtualbox.box"
+
+  # Common VirtualBox settings
+  config.vm.synced_folder ".", "/vagrant", disabled: true
   config.vm.provider "virtualbox" do |vb|
+    vb.cpus = 2
     vb.check_guest_additions = false
-    vb.customize ["modifyvm", :id, "--ostype", "RedHat_64",
-                  "--paravirt-provider", "kvm"]
+    vb.customize ["modifyvm", :id, "--nictype1", "virtio", "--nictype2", "virtio"]
+
+    # x86-64 needs the I/O APIC for multiple CPUs. ARM uses its own controller.
+    vb.customize ["modifyvm", :id, "--ioapic", "on"] unless arm
+
+    # Windows x86-64 guests boot slowly with the box's serial console.
+    if Vagrant::Util::Platform.windows? && !arm
+      vb.customize ["modifyvm", :id, "--paravirt-provider", "kvm", "--uart1", "off"]
+    end
   end
 
+  # Stop containers before VirtualBox shuts down the guest.
+  config.trigger.before [:halt, :reload] do |trigger|
+    trigger.run_remote = {inline: "if test -x /usr/local/bin/k3s-killall.sh; then sudo /usr/local/bin/k3s-killall.sh; fi"}
+  end
+
+  # Single application server
   config.vm.define "ael-mouzS" do |server|
     server.vm.hostname = "ael-mouzS"
-    server.vm.network "private_network", ip: "192.168.56.110", auto_config: false
+    ip = YAML.load_file(File.join(__dir__, "confs/k3s.yaml"))["node-ip"]
+    server.vm.network "private_network", ip: ip
     server.vm.provider "virtualbox" do |vb|
       vb.name = "p2-ael-mouzS"
-      vb.cpus = 2
       vb.memory = 3072
     end
 
-    server.vm.provision "prepare", type: "shell", path: "scripts/prepare.sh",
-      reboot: true
-    server.vm.provision "file", source: "confs/k3s.yaml",
-      destination: "/tmp/iot-k3s.yaml"
-    server.vm.provision "k3s", type: "shell", path: "scripts/k3s.sh"
-    %w[app1 app2 app3].each do |app|
-      %w[deployment service].each do |resource|
-        server.vm.provision "file", source: "confs/apps/#{app}/#{resource}.yaml",
-          destination: "/tmp/iot-#{app}-#{resource}.yaml"
-      end
-    end
-    server.vm.provision "file", source: "confs/ingress.yaml",
-      destination: "/tmp/iot-ingress.yaml"
-    server.vm.provision "file", source: "confs/site/index.html",
-      destination: "/tmp/iot-index.html"
-    server.vm.provision "file", source: "confs/site/css/main.css",
-      destination: "/tmp/iot-main.css"
-    server.vm.provision "apps", type: "shell", path: "scripts/apps.sh"
+    # K3s and the HTTP firewall zone
+    server.vm.provision "file", source: "confs/k3s.yaml", destination: "/tmp/iot-k3s.yaml"
+    server.vm.provision "file", source: "confs/firewall.xml", destination: "/tmp/iot-zone.xml"
+    server.vm.provision "rocky", type: "shell", path: "../p1/scripts/rocky.sh"
+    server.vm.provision "k3s", type: "shell", path: "../p1/scripts/k3s.sh", args: ["server", ip]
+
+    # K3s watches this directory. These steps can run independently of installation.
+    server.vm.provision "manifests", type: "file",
+      source: "confs/apps", destination: "/tmp/iot-apps"
+    server.vm.provision "deploy", type: "shell",
+      inline: "install -m 644 /tmp/iot-apps/*.yaml /var/lib/rancher/k3s/server/manifests/"
+
+    # Check the live routes after each boot.
+    server.vm.provision "check", type: "shell", path: "scripts/apps.sh", args: [ip], run: "always"
   end
 end

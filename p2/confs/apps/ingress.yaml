@@ -2,13 +2,10 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: apps
-  namespace: default
-  labels:
-    project: iot-p2
 spec:
   ingressClassName: traefik
+  # Match named hosts before the catch-all rule.
   rules:
-    # Host app1.com -> app1
     - host: app1.com
       http:
         paths:
@@ -19,8 +16,6 @@ spec:
                 name: app1
                 port:
                   number: 80
-
-    # Host app2.com -> app2
     - host: app2.com
       http:
         paths:
@@ -32,8 +27,7 @@ spec:
                 port:
                   number: 80
 
-    # Hostless rule = fallback/default.
-    # Direct IP access or any unmatched Host header -> app3.
+    # Unknown hosts and direct IP requests
     - http:
         paths:
           - path: /
