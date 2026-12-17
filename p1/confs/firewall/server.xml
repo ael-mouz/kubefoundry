@@ -1,0 +1,7 @@
+<zone>
+  <!-- Worker access to the API, Flannel VXLAN and kubelet -->
+  <source address="192.168.56.111/32"/>
+  <port port="6443" protocol="tcp"/>
+  <port port="8472" protocol="udp"/>
+  <port port="10250" protocol="tcp"/>
+</zone>

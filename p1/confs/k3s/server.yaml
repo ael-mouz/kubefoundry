@@ -1,13 +1,13 @@
-token-file: /etc/rancher/k3s/token
-node-name: ael-mouzs
+# Private cluster network
 node-ip: 192.168.56.110
-flannel-iface: eth1
+token-file: /etc/rancher/k3s/join-token
+
+# Allow the Vagrant user to run kubectl
 selinux: true
-advertise-address: 192.168.56.110
-tls-san:
-  - 192.168.56.110
 write-kubeconfig-mode: "0640"
 write-kubeconfig-group: vagrant
+
+# Part 1 only needs the cluster
 disable:
   - traefik
   - servicelb

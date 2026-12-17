@@ -1,0 +1,5 @@
+# Join the server over the private interface
+node-ip: 192.168.56.111
+server: https://192.168.56.110:6443
+token-file: /etc/rancher/k3s/join-token
+selinux: true

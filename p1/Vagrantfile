@@ -1,36 +1,73 @@
-Vagrant.configure("2") do |config|
-  server_ip = "192.168.56.110"
-  token = "iot-part1-k3s-token" # Local lab token shared by the two nodes.
+require "yaml"
+require "securerandom"
+require "fileutils"
 
-  config.vm.box = "centos-stream-10"
-  config.vm.box_url = "https://cloud.centos.org/centos/10-stream/x86_64/images/CentOS-Stream-Vagrant-VirtualBox-10-latest.x86_64.vagrant-virtualbox.box"
-  config.vm.box_check_update = false
-  config.ssh.insert_key = true
+Vagrant.configure("2") do |config|
+  # Native Rocky Linux image for ARM64 or x86-64
+  arm = RbConfig::CONFIG["host_cpu"].match?(/arm64|aarch64/)
+  arch = arm ? "aarch64" : "x86_64"
+  config.vm.box = "rocky-10-#{arch}"
+  config.vm.box_url = "https://dl.rockylinux.org/pub/rocky/10/images/#{arch}/" \
+                      "Rocky-10-Vagrant-Vbox.latest.#{arch}.vagrant.virtualbox.box"
+
+  # Common VirtualBox settings
   config.vm.synced_folder ".", "/vagrant", disabled: true
   config.vm.provider "virtualbox" do |vb|
+    vb.cpus = 2
     vb.check_guest_additions = false
-    vb.customize ["modifyvm", :id, "--ostype", "RedHat_64","--paravirt-provider", "kvm"]
+    vb.customize ["modifyvm", :id, "--nictype1", "virtio", "--nictype2", "virtio"]
+
+    # x86-64 needs the I/O APIC for multiple CPUs. ARM uses its own controller.
+    vb.customize ["modifyvm", :id, "--ioapic", "on"] unless arm
+
+    # Windows x86-64 guests boot slowly with the box's serial console.
+    if Vagrant::Util::Platform.windows? && !arm
+      vb.customize ["modifyvm", :id, "--paravirt-provider", "kvm", "--uart1", "off"]
+    end
   end
 
-  # The server must be ready before the agent tries to join it.
-  [
-    { name: "ael-mouzS", ip: server_ip, role: "server", cpus: 2, memory: 2048 },
-    { name: "ael-mouzSW", ip: "192.168.56.111", role: "agent", cpus: 1, memory: 1024 }
-  ].each do |node|
-    config.vm.define node[:name] do |machine|
-      machine.vm.hostname = node[:name]
-      machine.vm.network "private_network", ip: node[:ip], auto_config: false
-      machine.vm.provider "virtualbox" do |vb|
-        vb.name = node[:name]
-        vb.cpus = node[:cpus]
-        vb.memory = node[:memory]
-      end
-      machine.vm.provision "prepare", type: "shell", path: "scripts/prepare.sh",
-        args: [node[:ip]], reboot: true
-      machine.vm.provision "file", source: "confs/#{node[:role]}.yaml",
-        destination: "/tmp/iot-k3s.yaml"
-      machine.vm.provision "k3s", type: "shell", path: "scripts/k3s.sh",
-        args: [node[:role], server_ip, node[:ip], token]
+  # Stop containers before VirtualBox shuts down the guest.
+  config.trigger.before [:halt, :reload] do |trigger|
+    trigger.run_remote = {inline: "if test -x /usr/local/bin/k3s-killall.sh; then sudo /usr/local/bin/k3s-killall.sh; fi"}
+  end
+
+  # A local join token shared only by these two VMs
+  token = File.join(__dir__, ".vagrant", "join-token")
+  FileUtils.mkdir_p(File.dirname(token))
+  File.write(token, SecureRandom.hex(32), perm: 0600) unless File.exist?(token)
+  config.vm.provision "file", source: token, destination: "/home/vagrant/.iot-token"
+
+  # Server
+  config.vm.define "ael-mouzS" do |server|
+    server.vm.hostname = "ael-mouzS"
+    ip = YAML.load_file(File.join(__dir__, "confs/k3s/server.yaml"))["node-ip"]
+    server.vm.network "private_network", ip: ip
+    server.vm.provider "virtualbox" do |vb|
+      vb.name = "ael-mouzS"
+      vb.memory = 2048
     end
+
+    # Server provisioning
+    server.vm.provision "file", source: "confs/k3s/server.yaml", destination: "/tmp/iot-k3s.yaml"
+    server.vm.provision "file", source: "confs/firewall/server.xml", destination: "/tmp/iot-zone.xml"
+    server.vm.provision "rocky", type: "shell", path: "scripts/rocky.sh"
+    server.vm.provision "k3s", type: "shell", path: "scripts/k3s.sh", args: ["server", ip]
+  end
+
+  # Worker
+  config.vm.define "ael-mouzSW" do |worker|
+    worker.vm.hostname = "ael-mouzSW"
+    ip = YAML.load_file(File.join(__dir__, "confs/k3s/agent.yaml"))["node-ip"]
+    worker.vm.network "private_network", ip: ip
+    worker.vm.provider "virtualbox" do |vb|
+      vb.name = "ael-mouzSW"
+      vb.memory = 1024
+    end
+
+    # Worker provisioning
+    worker.vm.provision "file", source: "confs/k3s/agent.yaml", destination: "/tmp/iot-k3s.yaml"
+    worker.vm.provision "file", source: "confs/firewall/agent.xml", destination: "/tmp/iot-zone.xml"
+    worker.vm.provision "rocky", type: "shell", path: "scripts/rocky.sh"
+    worker.vm.provision "k3s", type: "shell", path: "scripts/k3s.sh", args: ["agent", ip]
   end
 end
