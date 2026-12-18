@@ -1,3 +1,4 @@
+# Isolate the local Git server from Argo CD and dev.
 apiVersion: v1
 kind: Namespace
 metadata:

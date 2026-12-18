@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab
+spec:
+  # Allow time for migrations. Only one pod may write the volume.
+  progressDeadlineSeconds: 1800
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: gitlab}
+  template:
+    metadata:
+      labels: {app: gitlab}
+    spec:
+      # Prevent Kubernetes service variables from overriding GitLab settings.
+      enableServiceLinks: false
+      containers:
+        - name: gitlab
+          image: gitlab/gitlab-ce:latest
+
+          # Configure the official all-in-one image.
+          env:
+            - name: GITLAB_OMNIBUS_CONFIG
+              value: |
+                external_url 'http://gitlab.localhost:8090'
+                prometheus_monitoring['enable'] = false
+
+          # GitLab restricts its internal health endpoint to localhost.
+          readinessProbe:
+            initialDelaySeconds: 180
+            httpGet:
+              path: /users/sign_in
+              port: 8090
+            timeoutSeconds: 5
+
+          # Reuse one claim for persistent data and keep shared memory separate.
+          volumeMounts:
+            - {name: gitlab, mountPath: /etc/gitlab, subPath: config}
+            - {name: gitlab, mountPath: /var/opt/gitlab, subPath: data}
+            - {name: gitlab, mountPath: /var/log/gitlab, subPath: logs}
+            - {name: shm, mountPath: /dev/shm}
+
+      volumes:
+        - name: gitlab
+          persistentVolumeClaim: {claimName: gitlab}
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi

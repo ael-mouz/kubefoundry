@@ -4,12 +4,14 @@ metadata:
   name: iot-bonus
   namespace: argocd
 spec:
-  description: Playground desired state from the local GitLab repository
+  # Limit access to this repository and the dev namespace.
   sourceRepos:
-    - http://gitlab-webservice-default.gitlab.svc.cluster.local:8181/root/ael-mouz-iot-config.git
+    - http://gitlab.gitlab.svc.cluster.local:8090/root/ael-mouz-iot-config.git
   destinations:
     - namespace: dev
       server: https://kubernetes.default.svc
+
+  # Only the two resource types used by playground are allowed.
   namespaceResourceWhitelist:
     - {group: apps, kind: Deployment}
     - {group: '', kind: Service}

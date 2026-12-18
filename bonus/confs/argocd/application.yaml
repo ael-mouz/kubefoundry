@@ -5,12 +5,20 @@ metadata:
   namespace: argocd
 spec:
   project: iot-bonus
+
+  # Git repository and manifest directory
   source:
-    repoURL: http://gitlab-webservice-default.gitlab.svc.cluster.local:8181/root/ael-mouz-iot-config.git
+    repoURL: http://gitlab.gitlab.svc.cluster.local:8090/root/ael-mouz-iot-config.git
     targetRevision: main
     path: p3/confs/app
+
+  # Deploy into the local cluster
   destination:
     server: https://kubernetes.default.svc
     namespace: dev
+
+  # Reconcile Git changes and recover from manual edits
   syncPolicy:
-    automated: {prune: true, selfHeal: true}
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitlab
+# Argo CD reaches this service through cluster DNS.
+spec:
+  selector:
+    app: gitlab
+  ports:
+    - port: 8090
