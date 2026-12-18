@@ -1,0 +1,11 @@
+# GitOps controllers
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+---
+# Application workloads
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev

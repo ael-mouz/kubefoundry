@@ -1,0 +1,6 @@
+# Only patch HTTPS. Kubernetes preserves the upstream port settings.
+spec:
+  type: NodePort
+  ports:
+    - port: 443
+      nodePort: 30443

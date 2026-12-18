@@ -4,7 +4,6 @@ metadata:
   name: playground
   namespace: dev
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: playground
@@ -15,15 +14,20 @@ spec:
     spec:
       containers:
         - name: playground
+          # Change this tag in Git to release v1 or v2.
           image: wil42/playground:v1
           ports:
             - containerPort: 8888
+
+          # Wait for HTTP before routing requests.
           readinessProbe:
             httpGet:
               path: /
               port: 8888
             initialDelaySeconds: 10
             periodSeconds: 3
+
+          # Keep room for Argo CD and GitLab on the same node.
           resources:
             requests:
               cpu: 10m

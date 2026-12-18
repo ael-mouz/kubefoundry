@@ -3,11 +3,11 @@ kind: Service
 metadata:
   name: playground
   namespace: dev
+# K3d maps this NodePort to localhost:8888.
 spec:
   type: NodePort
   selector:
     app: playground
   ports:
     - port: 8888
-      targetPort: 8888
       nodePort: 30888

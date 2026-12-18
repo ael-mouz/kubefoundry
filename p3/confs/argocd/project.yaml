@@ -4,14 +4,14 @@ metadata:
   name: iot-p3
   namespace: argocd
 spec:
-  description: Part 3 playground deployment in dev only
+  # Limit access to this repository and the dev namespace.
   sourceRepos:
     - https://github.com/ael-mouz/ael-mouz-iot-gitops.git
   destinations:
     - namespace: dev
       server: https://kubernetes.default.svc
+
+  # Only the two resource types used by playground are allowed.
   namespaceResourceWhitelist:
-    - group: apps
-      kind: Deployment
-    - group: ""
-      kind: Service
+    - {group: apps, kind: Deployment}
+    - {group: "", kind: Service}

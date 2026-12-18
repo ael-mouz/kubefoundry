@@ -3,9 +3,11 @@ apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
   name: iot-p3
-servers: 1
-agents: 0
+
+# K3s version inside the Docker node
 image: rancher/k3s:v1.36.4-k3s1
+
+# Keep the API, Argo UI and playground on VM loopback.
 kubeAPI:
   hostIP: 127.0.0.1
   hostPort: "6550"
@@ -16,9 +18,11 @@ ports:
   - port: 127.0.0.1:8888:30888
     nodeFilters:
       - server:0
+
+# NodePorts handle traffic. Keep local storage for the bonus.
 options:
   k3s:
     extraArgs:
-      - arg: --disable=traefik,servicelb,metrics-server,local-storage
+      - arg: --disable=traefik,servicelb,metrics-server
         nodeFilters:
           - server:*
