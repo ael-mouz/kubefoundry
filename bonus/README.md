@@ -1,50 +1,48 @@
-# Self-hosted GitLab
+# Local GitLab
 
-Use the same CentOS/K3d VM as Part 3, with 4 CPUs, 10 GiB RAM, 50 GiB disk,
-and at least 20 GiB free before installation. Complete the GitHub
-delivery workflow first.
-Repeat installation requires 10 GiB free when the existing release is present.
+Complete [Part 3](../p3/README.md) first on a Rocky Linux 10 x86-64 VM sized for both
+services (4 CPUs, 10 GiB RAM, 50 GiB disk). Keep the K3d cluster running.
 
-## Install
+## Make shortcuts
 
-From the project root inside the VM:
+From the project root, run `make bonus-up`. Keep `make bonus-forward` running
+in another terminal unless a GitLab port-forward already exists. For a new
+project, create the blank public repository described below, run `make bonus-clone`
+once and use `make bonus-seed` to push v1. The clone lives at `~/iot-gitlab-gitops`
+inside the VM. Skip seeding for an existing repository.
 
-```sh
-sudo bash bonus/scripts/install.sh
-sudo bash bonus/scripts/setup.sh
-```
+Run `make bonus-connect` to switch Argo to GitLab, then `make bonus-defense`.
+The `bonus-publish-v2` and `bonus-publish-v1` targets commit, push and verify
+the selected version. Use `make p3-up` to return to GitHub.
 
-The official GitLab Helm chart installs Community Edition in namespace
-`gitlab`. The pin is GitLab 19.6.4 / chart 10.6.5, the latest stable entry in
-[the official chart index](https://charts.gitlab.io/index.yaml) on 2026-12-16.
-The installer checks the current stable version and stops if the pin needs
-review. Allow time for large image downloads and database initialization.
+## Deploy
 
-GitLab needs PostgreSQL, Redis, repository storage (Gitaly), and S3 object
-storage (SeaweedFS). They all run locally in `gitlab`. Persistent volumes
-preserve their data, and generated passwords stay in Kubernetes Secrets.
-Runner, registry, monitoring, ingress, and certificate management are disabled.
+From the project root in the VM, run `sudo bash bonus/scripts/setup.sh`.
+The official [GitLab CE container](https://docs.gitlab.com/install/docker/installation/)
+bundles PostgreSQL, Redis and Gitaly. The subject requires the latest release.
+A pod restart can pull a newer release. Back up before upgrades
+and follow GitLab's supported upgrade path.
+
+In `confs/gitlab/`, edit `deployment.yaml` for the image and GitLab settings,
+`service.yaml` for cluster access and `storage.yaml` for persistent storage.
+K3s local storage survives pod replacement. Deleting the cluster can destroy
+the data. This setup is for a fresh cluster and does not migrate Helm data.
 
 ## Open GitLab
 
-In one VM terminal, keep this command running:
+After setup, run this in a host terminal and leave it open. Replace
+`USER@VM_ADDRESS` with your SSH destination. After a reboot, rerun setup first.
 
 ```sh
-sudo KUBECONFIG=/root/.kube/iot-p3.yaml kubectl -n gitlab port-forward \
-  --address=127.0.0.1 service/gitlab-webservice-default 8090:8181
+ssh -t -L 8090:127.0.0.1:8090 USER@VM_ADDRESS 'sudo KUBECONFIG=/root/.kube/iot-p3.yaml /usr/local/bin/kubectl -n gitlab port-forward service/gitlab 8090:8090'
 ```
 
-Open `http://gitlab.localhost:8090`, username `root`. In another terminal,
-retrieve the initial password privately:
+Open [GitLab](http://gitlab.localhost:8090) and sign in as `root`. On first
+setup, retrieve the initial password privately in the VM and change it.
 
 ```sh
-sudo KUBECONFIG=/root/.kube/iot-p3.yaml kubectl -n gitlab get secret \
-  gitlab-gitlab-initial-root-password -o jsonpath='{.data.password}' | base64 -d
-echo
+sudo KUBECONFIG=/root/.kube/iot-p3.yaml /usr/local/bin/kubectl -n gitlab exec deployment/gitlab -- grep '^Password:' /etc/gitlab/initial_root_password
 ```
-
-For a host browser, add `-L 8090:127.0.0.1:8090` to the Part 3 SSH tunnel.
-HTTP remains on VM loopback and inside that tunnel.
 
 ## Create and use a repository
 
@@ -57,7 +55,7 @@ clone it and use its existing `main` branch instead of initializing it again.
 From the project root in another VM terminal:
 
 ```sh
-git clone http://127.0.0.1:8090/root/ael-mouz-iot-config.git ../iot-gitlab-gitops
+git clone http://gitlab.localhost:8090/root/ael-mouz-iot-config.git ../iot-gitlab-gitops
 git -C ../iot-gitlab-gitops config user.name ael-mouz
 git -C ../iot-gitlab-gitops config user.email ael-mouz@users.noreply.github.com
 git -C ../iot-gitlab-gitops switch -c main
@@ -70,12 +68,15 @@ git -C ../iot-gitlab-gitops push -u origin main
 
 Use the root credentials when Git prompts. Show the committed files in the UI.
 
-Switch the same Argo Application to this local repository:
+## Switch Argo CD to GitLab
+
+For an existing installation, skip project creation. Run from the project root
+with the local clone on the same commit as GitLab main.
 
 ```sh
-sudo KUBECONFIG=/root/.kube/iot-p3.yaml kubectl apply --server-side \
-  --field-manager=iot-bootstrap -f bonus/confs/project.yaml -f bonus/confs/application.yaml
-sudo bash p3/scripts/verify.sh v1 "$(git -C ../iot-gitlab-gitops rev-parse HEAD)"
+sudo KUBECONFIG=/root/.kube/iot-p3.yaml /usr/local/bin/kubectl apply --server-side \
+  --field-manager=iot-bootstrap -f bonus/confs/argocd/project.yaml -f bonus/confs/argocd/application.yaml
+sudo bash p3/scripts/verify.sh current "$(git -C ../iot-gitlab-gitops rev-parse HEAD)"
 ```
 
 Argo uses Kubernetes DNS to reach GitLab directly; the browser port-forward
@@ -84,26 +85,3 @@ is only for access from the VM/host. Show the local GitLab URL in Argo.
 Repeat the Part 3 tag edit, commit, and push using `../iot-gitlab-gitops` instead of
 `../iot-gitops`. Verify v2 with its exact SHA, then restore v1 with another commit.
 To return to the mandatory GitHub source, rerun `p3/scripts/setup.sh`.
-
-## Files
-
-| File | Purpose |
-| --- | --- |
-| `confs/versions.conf` | Helm, GitLab chart/application, and storage pins |
-| `confs/namespace.yaml` | Dedicated `gitlab` namespace |
-| `confs/gitlab-values.yaml` | Local HTTP, dependency connections, disabled extra components |
-| `confs/gitlab-workloads.yaml` | Replicas, probes, resources, and persistence |
-| `confs/postgresql/` | Separate Service and StatefulSet for the database |
-| `confs/redis/` | Separate Service and StatefulSet for the cache/queues |
-| `confs/object-storage/` | Separate Service and StatefulSet for SeaweedFS S3 |
-| `confs/project.yaml` | Permit the local repository in `dev` |
-| `confs/application.yaml` | Switch playground's source to local GitLab |
-| `scripts/install.sh` | Install Helm and check the latest stable GitLab pin |
-| `scripts/setup.sh` | Configure storage, Secrets, dependencies, and the chart |
-| `scripts/render.sh` | Omit unused chart autoscalers for fixed single replicas |
-
-Helm 3 is pinned for the executable post-renderer interface. Chart advisories
-about HTTP, Helm 4, and PostgreSQL 17 remain visible; PostgreSQL 17 is supplied.
-Use `kubectl -n gitlab get pods,pvc` with the root kubeconfig to inspect readiness.
-A completed migration Job is expected. Do not delete PVCs or the K3d cluster
-between deployments.

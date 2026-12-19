@@ -1,21 +1,24 @@
 # Application routing
 
-Run this profile separately from the two-node cluster: both use 192.168.56.110.
-Install Vagrant and VirtualBox on the Linux host, then run from p2/.
+Stop Part 1 first because both servers use `192.168.56.110`. Keep `p1/` beside
+`p2/` for the shared Rocky Linux and K3s provisioning scripts. Run these commands from `p2/`.
 
 ```sh
 vagrant up
 vagrant ssh ael-mouzS
 hostname
-ifconfig eth1
+ip -br addr
 kubectl get nodes -o wide
 kubectl get all
-kubectl get ingress
+kubectl get ingress apps -o yaml
+exit
 ```
 
-This VM is `ael-mouzS`, with `eth1=192.168.56.110`, 2 CPUs, and 3072 MB RAM.
-The three apps are in the default namespace. App 2 has three replicas;
-apps 1 and 3 have one each.
+Run `make defense` in `p2/` for the live cluster, Ingress and four HTTP checks.
+Use `make deploy` to upload edited manifests without reinstalling K3s.
+
+Expect one Ready node, `ael-mouzs`, and three Deployments in `default`.
+App 2 has three replicas. Apps 1 and 3 have one each. From the host, run
 
 ```sh
 curl -H 'Host: app1.com' http://192.168.56.110/
@@ -25,25 +28,20 @@ curl http://192.168.56.110/
 ```
 
 The first two requests select apps 1 and 2. An unmatched host or direct IP
-selects app 3. The response includes the app name and pod hostname.
+selects app 3. The message identifies the app.
 
-`confs/k3s.yaml` configures the server. Each folder in `confs/apps/` has a
-separate Deployment and Service.
-`confs/ingress.yaml` connects hostnames to those Services.
+## How it works
 
-The pages use a shared dark Hello Kubernetes layout. The maintained
-[Hello Kubernetes image](https://github.com/paulbouwer/hello-kubernetes) supplies
-the logo, local font, and template renderer. `confs/site/index.html` contains
-the layout, and `css/main.css` contains the styling. Each Deployment supplies its
-own message and real pod/node metadata. `scripts/apps.sh` creates the shared
-page ConfigMap and checks replicas and all three routes.
+Vagrant reads the address from `confs/k3s.yaml`. The `confs/firewall.xml` firewall
+zone accepts HTTP and SSH from the host-only network. Vagrant uploads the
+files in `confs/apps/`.
+[K3s deploys the manifests automatically](https://docs.k3s.io/installation/packaged-components)
+from `/var/lib/rancher/k3s/server/manifests/`. Each app file defines a Deployment
+and Service. The [Hello Kubernetes image](https://github.com/paulbouwer/hello-kubernetes)
+serves a different `MESSAGE` for each app.
 
-Open `http://192.168.56.110/` to view the rendered page. Live Server only shows
-the raw template: its placeholders, logo, and font are supplied by the container.
-
-To reapply configuration, run `vagrant provision` from `p2/`. After editing
-HTML/CSS, reload the mounted files by running inside the VM:
-
-```sh
-kubectl rollout restart deployment/app1 deployment/app2 deployment/app3
-```
+Traefik uses `confs/apps/ingress.yaml` to select the Service. Run
+`vagrant provision --provision-with manifests,deploy,check` after changing a manifest.
+On each boot, `scripts/apps.sh` waits for all four routes before checking the Deployment rollouts.
+Before halt or reload, Vagrant runs the built-in K3s stop script so the VM
+can shut down cleanly. This can take about 90 seconds on Windows.
