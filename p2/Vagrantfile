@@ -11,22 +11,14 @@ Vagrant.configure("2") do |config|
   # Common VirtualBox settings
   config.vm.synced_folder ".", "/vagrant", disabled: true
   config.vm.provider "virtualbox" do |vb|
-    vb.cpus = 2
+    vb.cpus = 1
     vb.check_guest_additions = false
     vb.customize ["modifyvm", :id, "--nictype1", "virtio", "--nictype2", "virtio"]
-
-    # x86-64 needs the I/O APIC for multiple CPUs. ARM uses its own controller.
-    vb.customize ["modifyvm", :id, "--ioapic", "on"] unless arm
 
     # Windows x86-64 guests boot slowly with the box's serial console.
     if Vagrant::Util::Platform.windows? && !arm
       vb.customize ["modifyvm", :id, "--paravirt-provider", "kvm", "--uart1", "off"]
     end
-  end
-
-  # Stop containers before VirtualBox shuts down the guest.
-  config.trigger.before [:halt, :reload] do |trigger|
-    trigger.run_remote = {inline: "if test -x /usr/local/bin/k3s-killall.sh; then sudo /usr/local/bin/k3s-killall.sh; fi"}
   end
 
   # Single application server

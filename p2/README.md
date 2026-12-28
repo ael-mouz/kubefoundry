@@ -43,5 +43,6 @@ serves a different `MESSAGE` for each app.
 Traefik uses `confs/apps/ingress.yaml` to select the Service. Run
 `vagrant provision --provision-with manifests,deploy,check` after changing a manifest.
 On each boot, `scripts/apps.sh` waits for all four routes before checking the Deployment rollouts.
-Before halt or reload, Vagrant runs the built-in K3s stop script so the VM
-can shut down cleanly. This can take about 90 seconds on Windows.
+
+Run `make p2-halt` from the repository root for a normal guest shutdown.
+Vagrant uses its default shutdown timeout. P2 uses one virtual CPU on all platforms.

@@ -33,8 +33,8 @@ exit
 
 | Hostname | Private IP | Role | Resources |
 | --- | --- | --- | --- |
-| `ael-mouzS` | `192.168.56.110` | K3s server | 2 CPUs, 2048 MB |
-| `ael-mouzSW` | `192.168.56.111` | K3s agent | 2 CPUs, 1024 MB |
+| `ael-mouzS` | `192.168.56.110` | K3s server | 1 CPU, 2048 MB |
+| `ael-mouzSW` | `192.168.56.111` | K3s agent | 1 CPU, 1024 MB |
 
 Both Kubernetes nodes must be Ready in the same cluster. Kubernetes node names
 are lowercase; the machine hostnames retain the required `S` and `SW` suffixes.
@@ -44,8 +44,8 @@ Keep it with the VM state. Deleting it while the cluster exists can prevent star
 Each node reads its private IP from `confs/k3s/server.yaml` or `confs/k3s/agent.yaml`.
 The matching [firewalld zone](https://firewalld.org/documentation/man-pages/firewalld.zone.html) in `confs/firewall/` limits cluster ports to the peer.
 `scripts/rocky.sh` prepares Rocky Linux and firewalld. Then `scripts/k3s.sh`
-selects the private interface for Flannel and installs the requested role. Vagrant stops K3s containers
-before halting or reloading either VM.
+selects the private interface for Flannel and installs the requested role.
+Both VMs use Vagrant's default shutdown behavior.
 
 Stop Part 1 before Part 2:
 
